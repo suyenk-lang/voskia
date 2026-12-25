@@ -1,4 +1,4 @@
-  name: Build Static libjxl (macOS arm64)
+name: Build Static libjxl (macOS arm64)
 
 on:
   workflow_dispatch:
