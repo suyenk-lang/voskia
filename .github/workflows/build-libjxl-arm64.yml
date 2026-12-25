@@ -1,0 +1,54 @@
+name: Build Static libjxl (macOS arm64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      jxl_version:
+        description: 'Versi/tag libjxl di GitHub (contoh: v0.11.1 atau main)'
+        required: true
+        default: 'v0.11.1'
+
+jobs:
+  build-arm64:
+    runs-on: macos-latest # Runner Apple Silicon (arm64)
+    steps:
+      - name: Install build dependencies
+        run: |
+          brew install cmake ninja pkg-config
+
+      - name: Clone libjxl source
+        run: |
+          git clone --depth 1 --branch "${{ inputs.jxl_version }}" --recursive https://github.com/libjxl/libjxl.git
+
+      - name: Configure & Build static cjxl/djxl (arm64)
+        run: |
+          cd libjxl
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DBUILD_SHARED_LIBS=OFF \
+            -DBUILD_TESTING=OFF \
+            -DJPEGXL_ENABLE_TOOLS=ON \
+            -DJPEGXL_ENABLE_MANPAGES=OFF \
+            -DJPEGXL_ENABLE_BENCHMARK=OFF \
+            -DJPEGXL_ENABLE_EXAMPLES=OFF \
+            -DJPEGXL_ENABLE_SJPEG=OFF \
+            -DJPEGXL_ENABLE_OPENEXR=OFF \
+            -DJPEGXL_ENABLE_SKCMS=ON \
+            -DJPEGXL_STATIC=ON
+          cmake --build build --target cjxl djxl -j$(sysctl -n hw.ncpu)
+
+      - name: Verify architecture & dependencies
+        run: |
+          file libjxl/build/tools/cjxl
+          otool -L libjxl/build/tools/cjxl
+
+      - name: Package libjxl-mac-arm64.zip
+        run: |
+          zip -j libjxl-mac-arm64.zip libjxl/build/tools/cjxl libjxl/build/tools/djxl
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: libjxl-mac-arm64
+          path: libjxl-mac-arm64.zip
